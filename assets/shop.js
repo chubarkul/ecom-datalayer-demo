@@ -150,7 +150,10 @@ function showToast(text) {
 /* ==========================================================================
    Debug-панель: показывает всё, что улетело в dataLayer
    ========================================================================== */
+let pushCount = 0;
+
 function renderDebug(event) {
+  pushCount++;
   const list = document.getElementById('debug-list');
   if (!list) return;
   const empty = list.querySelector('.debug__empty');
@@ -162,8 +165,9 @@ function renderDebug(event) {
   item.textContent = stamp + '  dataLayer.push(' + JSON.stringify(event, null, 2) + ')';
   list.prepend(item);
 
+  // Считаем только свои пуши — GTM кладёт в dataLayer ещё и gtm.js / gtm.dom / gtm.load.
   const counter = document.getElementById('debug-count');
-  if (counter) counter.textContent = window.dataLayer.length;
+  if (counter) counter.textContent = pushCount;
 }
 
 function initDebugPanel() {
