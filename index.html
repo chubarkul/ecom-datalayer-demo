@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aurora One — карточка товара</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="header__in">
+    <a class="logo" href="index.html">DL<span>·</span>Shop</a>
+    <div class="steps"><b>1. Товар</b> → 2. Оформление → 3. Оплата</div>
+    <button class="cart-btn" id="open-cart">
+      Корзина <span class="badge" data-cart-count hidden>0</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap page">
+  <div class="product">
+    <div class="photo">
+      <img data-product-image="640" alt="">
+    </div>
+
+    <div>
+      <div class="muted small" id="p-category"></div>
+      <h1 id="p-name"></h1>
+      <div class="muted small" id="p-meta"></div>
+      <div class="price" id="p-price"></div>
+      <div class="muted small">В наличии · доставка 1–2 дня</div>
+
+      <p id="p-description"></p>
+
+      <div class="row">
+        <div class="qty">
+          <button type="button" id="qty-minus" aria-label="Уменьшить">−</button>
+          <output id="qty-value">1</output>
+          <button type="button" id="qty-plus" aria-label="Увеличить">+</button>
+        </div>
+        <button class="btn btn--primary" id="add-to-cart">Добавить в корзину</button>
+        <a class="btn btn--ghost" id="to-checkout" href="checkout.html">Перейти к покупке</a>
+      </div>
+
+      <table class="specs" id="p-specs"></table>
+    </div>
+  </div>
+</main>
+
+<!-- Popup корзины -->
+<div class="overlay" id="cart-overlay">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+    <div class="modal__head">
+      <h2 id="cart-title" style="margin:0">Корзина</h2>
+      <button class="modal__close" id="close-cart" aria-label="Закрыть">×</button>
+    </div>
+    <div id="cart-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<aside class="debug" id="debug">
+  <button id="debug-toggle">▲ dataLayer · пушей: <span id="debug-count">0</span></button>
+  <div class="debug__list" id="debug-list">
+    <div class="debug__empty">Пока пусто — нажми любую кнопку.</div>
+  </div>
+</aside>
+
+<script src="assets/shop.js"></script>
+<script>
+/* ---------- Рендер карточки ---------- */
+document.getElementById('p-category').textContent = PRODUCT.category.replace(/\//g, ' · ');
+document.getElementById('p-name').textContent = PRODUCT.name;
+document.getElementById('p-meta').textContent = PRODUCT.brand + ' · ' + PRODUCT.variant + ' · арт. ' + PRODUCT.id;
+document.getElementById('p-price').textContent = money(PRODUCT.price);
+document.getElementById('p-description').textContent = PRODUCT.description;
+document.getElementById('p-specs').innerHTML = PRODUCT.specs
+  .map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; })
+  .join('');
+
+/* ---------- Событие: просмотр карточки товара ---------- */
+pushEcommerce('detail', { products: [productPayload()] }, { event: 'product_detail' });
+
+/* ---------- Селектор количества ---------- */
+let qty = 1;
+
+function renderQty() {
+  document.getElementById('qty-value').textContent = qty;
+  document.getElementById('qty-minus').disabled = qty <= 1;
+}
+
+document.getElementById('qty-minus').addEventListener('click', function () {
+  if (qty > 1) { qty--; renderQty(); }
+});
+
+document.getElementById('qty-plus').addEventListener('click', function () {
+  if (qty < 99) { qty++; renderQty(); }
+});
+
+renderQty();
+
+/* ---------- Добавить в корзину ---------- */
+document.getElementById('add-to-cart').addEventListener('click', function () {
+  const cart = readCart();
+  cart.qty += qty;
+  writeCart(cart);
+
+  pushEcommerce('add', { products: [productPayload(qty)] }, { event: 'add_to_cart' });
+  reachGoal('add_to_cart', { product_id: PRODUCT.id, quantity: qty });
+
+  showToast('Товар добавлен в корзину');
+  renderCart();
+});
+
+/* ---------- Popup корзины ---------- */
+const overlay = document.getElementById('cart-overlay');
+
+function openCart() {
+  renderCart();
+  overlay.classList.add('overlay--open');
+  const cart = readCart();
+  pushDL({
+    event: 'cart_view',
+    ecommerce: {
+      currencyCode: SHOP.currency,
+      cart: {
+        products: cart.qty ? [productPayload(cart.qty)] : [],
+        actionField: { revenue: cartTotal(cart) },
+      },
+    },
+  });
+}
+
+function closeCart() {
+  overlay.classList.remove('overlay--open');
+}
+
+document.getElementById('open-cart').addEventListener('click', openCart);
+document.getElementById('close-cart').addEventListener('click', closeCart);
+overlay.addEventListener('click', function (e) { if (e.target === overlay) closeCart(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCart(); });
+
+function renderCart() {
+  const cart = readCart();
+  const body = document.getElementById('cart-body');
+
+  if (cart.qty === 0) {
+    body.innerHTML =
+      '<div class="empty-state">Корзина пуста</div>' +
+      '<button class="btn btn--ghost btn--wide" id="cart-continue">Вернуться к товару</button>';
+    document.getElementById('cart-continue').addEventListener('click', closeCart);
+    return;
+  }
+
+  body.innerHTML =
+    '<div class="cart-line">' +
+      '<img class="thumb" src="' + productImageUrl(120) + '" alt="">' +
+      '<div class="cart-line__body">' +
+        '<div class="cart-line__name">' + PRODUCT.name + '</div>' +
+        '<div class="muted small">' + money(PRODUCT.price) + ' × ' + cart.qty + '</div>' +
+        '<button class="link-danger" id="cart-remove">Удалить</button>' +
+      '</div>' +
+      '<div class="qty">' +
+        '<button type="button" id="cart-minus" aria-label="Уменьшить">−</button>' +
+        '<output>' + cart.qty + '</output>' +
+        '<button type="button" id="cart-plus" aria-label="Увеличить">+</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="sum-row sum-row--total"><span>Итого</span><span>' + money(cartTotal(cart)) + '</span></div>' +
+    '<a class="btn btn--primary btn--wide" style="margin-top:16px" id="cart-checkout" href="checkout.html">Перейти к покупке</a>';
+
+  document.getElementById('cart-plus').addEventListener('click', function () {
+    const c = readCart();
+    if (c.qty >= 99) return;
+    c.qty++;
+    writeCart(c);
+    pushEcommerce('add', { products: [productPayload(1)] }, { event: 'add_to_cart' });
+    reachGoal('add_to_cart', { product_id: PRODUCT.id, quantity: 1 });
+    renderCart();
+  });
+
+  document.getElementById('cart-minus').addEventListener('click', function () {
+    const c = readCart();
+    c.qty--;
+    writeCart(c);
+    pushEcommerce('remove', { products: [productPayload(1)] }, { event: 'remove_from_cart' });
+    reachGoal('remove_from_cart', { product_id: PRODUCT.id, quantity: 1 });
+    renderCart();
+  });
+
+  document.getElementById('cart-remove').addEventListener('click', function () {
+    const c = readCart();
+    const removed = c.qty;
+    writeCart({ qty: 0 });
+    pushEcommerce('remove', { products: [productPayload(removed)] }, { event: 'remove_from_cart' });
+    reachGoal('remove_from_cart', { product_id: PRODUCT.id, quantity: removed });
+    renderCart();
+  });
+
+  document.getElementById('cart-checkout').addEventListener('click', function () {
+    pushDL({ event: 'begin_checkout_click', checkout_source: 'cart_popup' });
+  });
+}
+
+/* ---------- Перейти к покупке из карточки ---------- */
+document.getElementById('to-checkout').addEventListener('click', function (e) {
+  const cart = readCart();
+  if (cart.qty === 0) {
+    e.preventDefault();
+    showToast('Сначала добавьте товар в корзину');
+    return;
+  }
+  pushDL({ event: 'begin_checkout_click', checkout_source: 'product_page' });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Оформление заказа</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="header__in">
+    <a class="logo" href="index.html">DL<span>·</span>Shop</a>
+    <div class="steps">1. Товар → <b>2. Оформление</b> → 3. Оплата</div>
+    <button class="cart-btn" id="open-cart">
+      Корзина <span class="badge" data-cart-count hidden>0</span>
+    </button>
+  </div>
+</header>
+
+<main class="wrap page">
+  <h1>Оформление заказа</h1>
+  <div class="muted small" style="margin-bottom:24px">Шаг 2 из 3 — контакты и способ оплаты</div>
+
+  <div class="cols" id="checkout-root">
+    <form class="card" id="checkout-form" novalidate>
+      <h2>Получатель</h2>
+
+      <div class="field">
+        <label for="fio">ФИО</label>
+        <input id="fio" name="fio" type="text" autocomplete="name" placeholder="Иванов Иван Иванович">
+        <div class="error" id="fio-error">Укажите фамилию, имя и отчество</div>
+      </div>
+
+      <div class="field">
+        <label for="phone">Номер телефона</label>
+        <input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+7 900 000-00-00">
+        <div class="error" id="phone-error">Укажите телефон — минимум 10 цифр</div>
+      </div>
+
+      <h2 style="margin-top:26px">Способ оплаты</h2>
+      <div class="pay">
+        <button type="button" data-pay="cash" aria-pressed="false">
+          <strong>Наличные</strong>
+          <em>При получении курьеру</em>
+        </button>
+        <button type="button" data-pay="card" aria-pressed="false">
+          <strong>Кредитная карта</strong>
+          <em>Онлайн, демо — без реальных данных</em>
+        </button>
+      </div>
+      <div class="error" id="pay-error">Выберите способ оплаты</div>
+
+      <button class="btn btn--primary btn--wide" style="margin-top:24px" id="next-step" type="submit">Далее</button>
+    </form>
+
+    <aside class="card">
+      <h2>Ваш заказ</h2>
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px">
+        <img class="thumb" data-product-image="120" alt="">
+        <div>
+          <div class="small" style="font-weight:600" id="s-name"></div>
+          <div class="muted small" id="s-qty"></div>
+        </div>
+      </div>
+      <div class="sum-row"><span class="muted">Товары</span><span id="s-goods"></span></div>
+      <div class="sum-row"><span class="muted">Доставка</span><span>Бесплатно</span></div>
+      <div class="sum-row sum-row--total"><span>Итого</span><span id="s-total"></span></div>
+      <a href="index.html" class="btn btn--ghost btn--wide" style="margin-top:16px">Назад к товару</a>
+    </aside>
+  </div>
+</main>
+
+<div class="overlay" id="cart-overlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal__head">
+      <h2 style="margin:0">Корзина</h2>
+      <button class="modal__close" id="close-cart" aria-label="Закрыть">×</button>
+    </div>
+    <div id="cart-body"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<aside class="debug" id="debug">
+  <button id="debug-toggle">▲ dataLayer · пушей: <span id="debug-count">0</span></button>
+  <div class="debug__list" id="debug-list">
+    <div class="debug__empty">Пока пусто — нажми любую кнопку.</div>
+  </div>
+</aside>
+
+<script src="assets/shop.js"></script>
+<script>
+const cart = readCart();
+
+if (cart.qty === 0) {
+  document.getElementById('checkout-root').innerHTML =
+    '<div class="card empty-state" style="grid-column:1/-1">Корзина пуста.<br><br>' +
+    '<a class="btn btn--primary" href="index.html">Вернуться к товару</a></div>';
+} else {
+  initCheckout();
+}
+
+function initCheckout() {
+  document.getElementById('s-name').textContent = PRODUCT.name;
+  document.getElementById('s-qty').textContent = money(PRODUCT.price) + ' × ' + cart.qty;
+  document.getElementById('s-goods').textContent = money(cartTotal(cart));
+  document.getElementById('s-total').textContent = money(cartTotal(cart));
+
+  /* ---------- Событие: вход в чекаут (шаг 1) ---------- */
+  pushEcommerce(
+    'checkout',
+    {
+      products: [productPayload(cart.qty)],
+      actionField: { step: 1, revenue: cartTotal(cart) },
+    },
+    { event: 'checkout_step_1' }
+  );
+  reachGoal('checkout_start', { revenue: cartTotal(cart) });
+
+  /* ---------- Выбор способа оплаты ---------- */
+  let payment = null;
+  const PAY_LABEL = { cash: 'Наличные', card: 'Кредитная карта' };
+
+  document.querySelectorAll('.pay button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      payment = btn.dataset.pay;
+      document.querySelectorAll('.pay button').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b === btn));
+      });
+      document.getElementById('pay-error').classList.remove('error--on');
+
+      pushEcommerce(
+        'checkout',
+        {
+          products: [productPayload(cart.qty)],
+          actionField: { step: 2, option: PAY_LABEL[payment], revenue: cartTotal(cart) },
+        },
+        { event: 'add_payment_info', payment_method: payment }
+      );
+      reachGoal('payment_method_selected', { payment_method: payment });
+    });
+  });
+
+  /* ---------- Валидация и переход дальше ---------- */
+  const fio = document.getElementById('fio');
+  const phone = document.getElementById('phone');
+
+  function digits(v) { return v.replace(/\D/g, ''); }
+
+  function validate() {
+    const errors = [];
+
+    const fioOk = fio.value.trim().split(/\s+/).filter(Boolean).length >= 2;
+    fio.classList.toggle('invalid', !fioOk);
+    document.getElementById('fio-error').classList.toggle('error--on', !fioOk);
+    if (!fioOk) errors.push('fio');
+
+    const phoneOk = digits(phone.value).length >= 10;
+    phone.classList.toggle('invalid', !phoneOk);
+    document.getElementById('phone-error').classList.toggle('error--on', !phoneOk);
+    if (!phoneOk) errors.push('phone');
+
+    const payOk = payment !== null;
+    document.getElementById('pay-error').classList.toggle('error--on', !payOk);
+    if (!payOk) errors.push('payment');
+
+    return errors;
+  }
+
+  document.getElementById('checkout-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const errors = validate();
+
+    if (errors.length) {
+      pushDL({ event: 'checkout_form_error', form_errors: errors.join(',') });
+      showToast('Заполните обязательные поля');
+      return;
+    }
+
+    localStorage.setItem(
+      ORDER_KEY,
+      JSON.stringify({
+        fio: fio.value.trim(),
+        phone: phone.value.trim(),
+        payment: payment,
+        paymentLabel: PAY_LABEL[payment],
+        qty: cart.qty,
+        revenue: cartTotal(cart),
+      })
+    );
+
+    pushEcommerce(
+      'checkout',
+      {
+        products: [productPayload(cart.qty)],
+        actionField: { step: 3, option: PAY_LABEL[payment], revenue: cartTotal(cart) },
+      },
+      { event: 'checkout_step_3', payment_method: payment }
+    );
+    reachGoal('checkout_details_submitted', { payment_method: payment });
+
+    window.location.href = 'purchase.html';
+  });
+}
+
+/* ---------- Popup корзины (только просмотр) ---------- */
+const overlay = document.getElementById('cart-overlay');
+
+document.getElementById('open-cart').addEventListener('click', function () {
+  const c = readCart();
+  document.getElementById('cart-body').innerHTML = c.qty
+    ? '<div class="cart-line">' +
+        '<img class="thumb" src="' + productImageUrl(120) + '" alt="">' +
+        '<div class="cart-line__body">' +
+          '<div class="cart-line__name">' + PRODUCT.name + '</div>' +
+          '<div class="muted small">' + money(PRODUCT.price) + ' × ' + c.qty + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="sum-row sum-row--total"><span>Итого</span><span>' + money(cartTotal(c)) + '</span></div>' +
+      '<a class="btn btn--ghost btn--wide" style="margin-top:16px" href="index.html">Изменить корзину</a>'
+    : '<div class="empty-state">Корзина пуста</div>';
+
+  overlay.classList.add('overlay--open');
+  pushDL({
+    event: 'cart_view',
+    ecommerce: {
+      currencyCode: SHOP.currency,
+      cart: {
+        products: c.qty ? [productPayload(c.qty)] : [],
+        actionField: { revenue: cartTotal(c) },
+      },
+    },
+  });
+});
+
+function closeCart() { overlay.classList.remove('overlay--open'); }
+document.getElementById('close-cart').addEventListener('click', closeCart);
+overlay.addEventListener('click', function (e) { if (e.target === overlay) closeCart(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCart(); });
+</script>
+</body>
+</html>
