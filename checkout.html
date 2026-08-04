@@ -121,7 +121,7 @@ function initCheckout() {
 
   /* ---------- Событие: вход в чекаут (шаг 1) ---------- */
   pushEcommerce(
-    'checkout',
+    'checkout_5',
     {
       products: [productPayload(cart.qty)],
       actionField: { step: 1, revenue: cartTotal(cart) },
@@ -143,7 +143,7 @@ function initCheckout() {
       document.getElementById('pay-error').classList.remove('error--on');
 
       pushEcommerce(
-        'checkout',
+        'checkout_5',
         {
           products: [productPayload(cart.qty)],
           actionField: { step: 2, option: PAY_LABEL[payment], revenue: cartTotal(cart) },
@@ -203,7 +203,7 @@ function initCheckout() {
     );
 
     pushEcommerce(
-      'checkout',
+      'checkout_5',
       {
         products: [productPayload(cart.qty)],
         actionField: { step: 3, option: PAY_LABEL[payment], revenue: cartTotal(cart) },
@@ -238,7 +238,7 @@ document.getElementById('open-cart').addEventListener('click', function () {
     event: 'cart_view',
     ecommerce: {
       currencyCode: SHOP.currency,
-      cart: {
+      cart_4: {
         products: c.qty ? [productPayload(c.qty)] : [],
         actionField: { revenue: cartTotal(c) },
       },

@@ -88,7 +88,7 @@ function renderConfirm() {
 
   /* ---------- Событие: просмотр страницы подтверждения ---------- */
   pushEcommerce(
-    'checkout',
+    'checkout_5',
     {
       products: [productPayload(order.qty)],
       actionField: { step: 4, option: order.paymentLabel, revenue: order.revenue },
@@ -108,7 +108,7 @@ function renderConfirm() {
 
     /* ---------- Событие: покупка ---------- */
     pushEcommerce(
-      'purchase',
+      'purchase_7',
       {
         actionField: {
           id: id,

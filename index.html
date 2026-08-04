@@ -92,7 +92,7 @@ document.getElementById('p-specs').innerHTML = PRODUCT.specs
   .join('');
 
 /* ---------- Событие: просмотр карточки товара ---------- */
-pushEcommerce('detail', { products: [productPayload()] }, { event: 'product_detail' });
+pushEcommerce('detail_2', { products: [productPayload()] }, { event: 'product_detail' });
 
 /* ---------- Селектор количества ---------- */
 let qty = 1;
@@ -118,7 +118,7 @@ document.getElementById('add-to-cart').addEventListener('click', function () {
   cart.qty += qty;
   writeCart(cart);
 
-  pushEcommerce('add', { products: [productPayload(qty)] }, { event: 'add_to_cart' });
+  pushEcommerce('add_12', { products: [productPayload(qty)] }, { event: 'add_to_cart' });
   reachGoal('add_to_cart', { product_id: PRODUCT.id, quantity: qty });
 
   showToast('Товар добавлен в корзину');
@@ -136,7 +136,7 @@ function openCart() {
     event: 'cart_view',
     ecommerce: {
       currencyCode: SHOP.currency,
-      cart: {
+      cart_4: {
         products: cart.qty ? [productPayload(cart.qty)] : [],
         actionField: { revenue: cartTotal(cart) },
       },
@@ -187,7 +187,7 @@ function renderCart() {
     if (c.qty >= 99) return;
     c.qty++;
     writeCart(c);
-    pushEcommerce('add', { products: [productPayload(1)] }, { event: 'add_to_cart' });
+    pushEcommerce('add_12', { products: [productPayload(1)] }, { event: 'add_to_cart' });
     reachGoal('add_to_cart', { product_id: PRODUCT.id, quantity: 1 });
     renderCart();
   });
@@ -196,7 +196,7 @@ function renderCart() {
     const c = readCart();
     c.qty--;
     writeCart(c);
-    pushEcommerce('remove', { products: [productPayload(1)] }, { event: 'remove_from_cart' });
+    pushEcommerce('remove_3', { products: [productPayload(1)] }, { event: 'remove_from_cart' });
     reachGoal('remove_from_cart', { product_id: PRODUCT.id, quantity: 1 });
     renderCart();
   });
@@ -205,7 +205,7 @@ function renderCart() {
     const c = readCart();
     const removed = c.qty;
     writeCart({ qty: 0 });
-    pushEcommerce('remove', { products: [productPayload(removed)] }, { event: 'remove_from_cart' });
+    pushEcommerce('remove_3', { products: [productPayload(removed)] }, { event: 'remove_from_cart' });
     reachGoal('remove_from_cart', { product_id: PRODUCT.id, quantity: removed });
     renderCart();
   });

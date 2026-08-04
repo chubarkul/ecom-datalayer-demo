@@ -13,38 +13,43 @@
 
 ## Ecommerce-события
 
-Формат — как в [ecommerce Метрики](https://yandex.ru/support/metrica/ecommerce/data.html):
+Каждая кнопка кладёт в `dataLayer` объект такого вида:
 
 ```js
 dataLayer.push({
-  event: 'add_to_cart',
+  event: '<имя для GTM-триггера>',
   ecommerce: {
     currencyCode: 'RUB',
-    add: { products: [{ id, name, price, brand, category, variant, quantity }] }
+    '<действие>': { products: [{ id, name, price, brand, category, variant, quantity }] }
   }
 });
 ```
 
-Ключ `event` добавлен сверху для GTM-триггеров — Метрика его игнорирует.
+Ключ `event` — для триггеров GTM, Метрика его игнорирует. Смотрит она только на имя действия внутри `ecommerce`.
 
-| Действие пользователя | `ecommerce`-действие | `event` |
-|---|---|---|
-| Открытие карточки товара | `detail` | `product_detail` |
-| «Добавить в корзину» | `add` | `add_to_cart` |
-| `+` в popup корзины | `add` (quantity: 1) | `add_to_cart` |
-| `−` в popup корзины | `remove` (quantity: 1) | `remove_from_cart` |
-| «Удалить» в popup | `remove` (весь quantity) | `remove_from_cart` |
-| Открытие popup корзины | `cart` * | `cart_view` |
-| «Перейти к покупке» | — | `begin_checkout_click` |
-| Загрузка чекаута | `checkout` step 1 | `checkout_step_1` |
-| Выбор способа оплаты | `checkout` step 2 + `option` | `add_payment_info` |
-| «Далее» (валидация прошла) | `checkout` step 3 | `checkout_step_3` |
-| «Далее» (ошибки в форме) | — | `checkout_form_error` |
-| Загрузка страницы оплаты | `checkout` step 4 | `checkout_step_4_confirm` |
-| **«Купить»** | `purchase` + `actionField.id/revenue` | `purchase` |
+| Действие пользователя | `event` |
+|---|---|
+| Открытие карточки товара | `product_detail` |
+| «Добавить в корзину» | `add_to_cart` |
+| `+` в popup корзины | `add_to_cart` |
+| `−` в popup корзины | `remove_from_cart` |
+| «Удалить» в popup | `remove_from_cart` |
+| Открытие popup корзины | `cart_view` |
+| «Перейти к покупке» | `begin_checkout_click` |
+| Загрузка чекаута | `checkout_step_1` |
+| Выбор способа оплаты | `add_payment_info` |
+| «Далее» (валидация прошла) | `checkout_step_3` |
+| «Далее» (ошибки в форме) | `checkout_form_error` |
+| Загрузка страницы оплаты | `checkout_step_4_confirm` |
+| **«Купить»** | `purchase` |
 
-Метрика штатно обрабатывает только `impressions`, `detail`, `add`, `remove`, `purchase`.
-`checkout` и `cart` (*) она не считает — они здесь для GTM/GA-совместимости и чтобы воронку было видно в панели отладки. Чтобы шаги воронки доходили до Метрики, продублированы вызовы `reachGoal` — включаются заполнением `SHOP.counterId` в [assets/shop.js](assets/shop.js).
+Шаги воронки продублированы вызовами `reachGoal` — они включаются, если заполнить `SHOP.counterId` в [assets/shop.js](assets/shop.js).
+
+## ⚠️ Разметка не проходит в Метрику
+
+Ecommerce-отчёты по этому сайту пустые: события в `dataLayer` летят, GTM-триггеры срабатывают, а Метрика ни одного из них не засчитывает. Задача — найти причину, сверив то, что реально пушится, со [спецификацией ecommerce Метрики](https://yandex.ru/support/metrica/ecommerce/data.html), и починить.
+
+Смотреть payload удобно в панели внизу страницы — она показывает каждый пуш целиком, DevTools открывать не нужно.
 
 ## Подключить свой счётчик
 
