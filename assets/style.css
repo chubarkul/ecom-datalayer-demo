@@ -523,3 +523,78 @@ h2 {
   padding: 60px 20px;
   color: var(--muted);
 }
+
+/* ---------- переключатель кейсов ---------- */
+.cases {
+  border-top: 1px solid var(--border);
+}
+
+.cases__in {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 8px 20px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.cases__label {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.case-chip {
+  flex: none;
+  font-size: 12px;
+  line-height: 1;
+  padding: 7px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.case-chip b { color: var(--text); font-weight: 600; }
+.case-chip:hover { border-color: var(--accent); color: var(--text); }
+
+.case-chip--on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.case-chip--on b { color: var(--accent-ink); }
+
+/* ---------- легенда кейса в описании товара ---------- */
+.case-story {
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.case-story p { margin: 0 0 10px; }
+.case-story p:last-child { margin-bottom: 0; }
+
+.case-story__tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 8px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.debug__item--prev { opacity: 0.55; }
+
+@media (min-width: 761px) {
+  .cases__in { flex-wrap: wrap; overflow-x: visible; }
+}

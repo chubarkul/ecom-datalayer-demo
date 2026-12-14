@@ -42,7 +42,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
       <div class="price" id="p-price"></div>
       <div class="muted small">В наличии · доставка 1–2 дня</div>
 
-      <p id="p-description"></p>
+      <div class="case-story" id="p-description"></div>
 
       <div class="row">
         <div class="qty">
@@ -79,6 +79,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </aside>
 
+<script src="assets/cases.js"></script>
 <script src="assets/shop.js"></script>
 <script>
 /* ---------- Рендер карточки ---------- */
@@ -86,13 +87,18 @@ document.getElementById('p-category').textContent = PRODUCT.category.replace(/\/
 document.getElementById('p-name').textContent = PRODUCT.name;
 document.getElementById('p-meta').textContent = PRODUCT.brand + ' · ' + PRODUCT.variant + ' · арт. ' + PRODUCT.id;
 document.getElementById('p-price').textContent = money(PRODUCT.price);
-document.getElementById('p-description').textContent = PRODUCT.description;
-document.getElementById('p-specs').innerHTML = PRODUCT.specs
-  .map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; })
-  .join('');
+document.getElementById('p-description').innerHTML =
+  '<div class="case-story__tag">Кейс ' + pad2(CASE.id) + ' · ' + CASE.level + '</div>' +
+  CASE.story.map(function (t) { return '<p>' + t + '</p>'; }).join('');
+document.getElementById('p-specs').innerHTML = [
+  ['Затронутые события', CASE.events],
+  ['Чинится в GTM', CASE.gtm],
+  ['Валюта сайта', SHOP.currency],
+  ['Спецификация', '<a href="https://yandex.ru/support/metrica/ecommerce/data.html" target="_blank" rel="noopener">ecommerce Метрики</a>'],
+].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('');
 
 /* ---------- Событие: просмотр карточки товара ---------- */
-pushEcommerce('detail_2', { products: [productPayload()] }, { event: 'product_detail' });
+track('detail');
 
 /* ---------- Селектор количества ---------- */
 let qty = 1;
@@ -118,7 +124,7 @@ document.getElementById('add-to-cart').addEventListener('click', function () {
   cart.qty += qty;
   writeCart(cart);
 
-  pushEcommerce('add_12', { products: [productPayload(qty)] }, { event: 'add_to_cart' });
+  track('add', { qty: qty, source: 'product_page' });
   reachGoal('add_to_cart', { product_id: PRODUCT.id, quantity: qty });
 
   showToast('Товар добавлен в корзину');
@@ -132,16 +138,7 @@ function openCart() {
   renderCart();
   overlay.classList.add('overlay--open');
   const cart = readCart();
-  pushDL({
-    event: 'cart_view',
-    ecommerce: {
-      currencyCode: SHOP.currency,
-      cart_4: {
-        products: cart.qty ? [productPayload(cart.qty)] : [],
-        actionField: { revenue: cartTotal(cart) },
-      },
-    },
-  });
+  track('cart', { cart: cart });
 }
 
 function closeCart() {
@@ -187,7 +184,7 @@ function renderCart() {
     if (c.qty >= 99) return;
     c.qty++;
     writeCart(c);
-    pushEcommerce('add_12', { products: [productPayload(1)] }, { event: 'add_to_cart' });
+    track('add', { qty: 1, source: 'cart_popup' });
     reachGoal('add_to_cart', { product_id: PRODUCT.id, quantity: 1 });
     renderCart();
   });
@@ -196,7 +193,7 @@ function renderCart() {
     const c = readCart();
     c.qty--;
     writeCart(c);
-    pushEcommerce('remove_3', { products: [productPayload(1)] }, { event: 'remove_from_cart' });
+    track('remove', { qty: 1, source: 'cart_popup' });
     reachGoal('remove_from_cart', { product_id: PRODUCT.id, quantity: 1 });
     renderCart();
   });
@@ -205,7 +202,7 @@ function renderCart() {
     const c = readCart();
     const removed = c.qty;
     writeCart({ qty: 0 });
-    pushEcommerce('remove_3', { products: [productPayload(removed)] }, { event: 'remove_from_cart' });
+    track('remove', { qty: removed, source: 'cart_popup' });
     reachGoal('remove_from_cart', { product_id: PRODUCT.id, quantity: removed });
     renderCart();
   });

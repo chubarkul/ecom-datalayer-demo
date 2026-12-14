@@ -101,6 +101,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </aside>
 
+<script src="assets/cases.js"></script>
 <script src="assets/shop.js"></script>
 <script>
 const cart = readCart();
@@ -120,14 +121,7 @@ function initCheckout() {
   document.getElementById('s-total').textContent = money(cartTotal(cart));
 
   /* ---------- Событие: вход в чекаут (шаг 1) ---------- */
-  pushEcommerce(
-    'checkout_5',
-    {
-      products: [productPayload(cart.qty)],
-      actionField: { step: 1, revenue: cartTotal(cart) },
-    },
-    { event: 'checkout_step_1' }
-  );
+  track('checkout', { step: 1, qty: cart.qty, revenue: cartTotal(cart) });
   reachGoal('checkout_start', { revenue: cartTotal(cart) });
 
   /* ---------- Выбор способа оплаты ---------- */
@@ -142,14 +136,7 @@ function initCheckout() {
       });
       document.getElementById('pay-error').classList.remove('error--on');
 
-      pushEcommerce(
-        'checkout_5',
-        {
-          products: [productPayload(cart.qty)],
-          actionField: { step: 2, option: PAY_LABEL[payment], revenue: cartTotal(cart) },
-        },
-        { event: 'add_payment_info', payment_method: payment }
-      );
+      track('checkout', { step: 2, option: PAY_LABEL[payment], qty: cart.qty, revenue: cartTotal(cart), payment: payment });
       reachGoal('payment_method_selected', { payment_method: payment });
     });
   });
@@ -202,14 +189,7 @@ function initCheckout() {
       })
     );
 
-    pushEcommerce(
-      'checkout_5',
-      {
-        products: [productPayload(cart.qty)],
-        actionField: { step: 3, option: PAY_LABEL[payment], revenue: cartTotal(cart) },
-      },
-      { event: 'checkout_step_3', payment_method: payment }
-    );
+    track('checkout', { step: 3, option: PAY_LABEL[payment], qty: cart.qty, revenue: cartTotal(cart), payment: payment });
     reachGoal('checkout_details_submitted', { payment_method: payment });
 
     window.location.href = 'purchase.html';
@@ -234,16 +214,7 @@ document.getElementById('open-cart').addEventListener('click', function () {
     : '<div class="empty-state">Корзина пуста</div>';
 
   overlay.classList.add('overlay--open');
-  pushDL({
-    event: 'cart_view',
-    ecommerce: {
-      currencyCode: SHOP.currency,
-      cart_4: {
-        products: c.qty ? [productPayload(c.qty)] : [],
-        actionField: { revenue: cartTotal(c) },
-      },
-    },
-  });
+  track('cart', { cart: c });
 });
 
 function closeCart() { overlay.classList.remove('overlay--open'); }

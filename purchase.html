@@ -37,14 +37,24 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   </div>
 </aside>
 
+<script src="assets/cases.js"></script>
 <script src="assets/shop.js"></script>
 <script>
 const root = document.getElementById('root');
+const params = new URLSearchParams(location.search);
 
-let order = null;
-try { order = JSON.parse(localStorage.getItem(ORDER_KEY)); } catch (e) { order = null; }
+function readJSON(key) {
+  try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+}
 
-if (!order || !order.qty) {
+const last = readJSON(LAST_ORDER_KEY);
+const order = readJSON(ORDER_KEY);
+
+if (params.get('order') && last && last.id === params.get('order')) {
+  // Страница «Заказ оформлен» (в т.ч. после обновления / возврата из истории)
+  renderDone(last);
+  track('thankyou', { id: last.id, order: last });
+} else if (!order || !order.qty) {
   root.innerHTML =
     '<div class="card empty-state">Нет данных заказа — начните с карточки товара.<br><br>' +
     '<a class="btn btn--primary" href="index.html">На страницу товара</a></div>';
@@ -52,11 +62,13 @@ if (!order || !order.qty) {
   renderConfirm();
 }
 
-function orderId() {
+function newOrderId() {
   return 'DEMO-' + Date.now().toString(36).toUpperCase();
 }
 
 function renderConfirm() {
+  const id = newOrderId();
+
   root.innerHTML =
     '<h1>Подтверждение заказа</h1>' +
     '<div class="muted small" style="margin-bottom:24px">Шаг 3 из 3 — проверьте данные и подтвердите покупку</div>' +
@@ -79,66 +91,53 @@ function renderConfirm() {
       '</div>' +
       '<aside class="card">' +
         '<h2>Готово к покупке</h2>' +
-        '<p class="muted small">Демо-режим: ничего не списывается, данные карты не запрашиваются. ' +
-        'Нажатие отправит в dataLayer событие <code>purchase</code>.</p>' +
+        '<p class="muted small">Демо-режим: ничего не списывается, данные карты не запрашиваются.</p>' +
         '<button class="btn btn--buy btn--wide" id="buy">Купить · ' + money(order.revenue) + '</button>' +
         '<a class="btn btn--ghost btn--wide" style="margin-top:12px" href="checkout.html" id="back">Изменить данные</a>' +
       '</aside>' +
     '</div>';
 
   /* ---------- Событие: просмотр страницы подтверждения ---------- */
-  pushEcommerce(
-    'checkout_5',
-    {
-      products: [productPayload(order.qty)],
-      actionField: { step: 4, option: order.paymentLabel, revenue: order.revenue },
-    },
-    { event: 'checkout_step_4_confirm', payment_method: order.payment }
-  );
+  track('confirm', { id: id, order: order });
 
   document.getElementById('back').addEventListener('click', function () {
     pushDL({ event: 'checkout_edit_click' });
   });
 
   document.getElementById('buy').addEventListener('click', function () {
-    const btn = this;
-    btn.disabled = true;
-
-    const id = orderId();
+    this.disabled = true;
 
     /* ---------- Событие: покупка ---------- */
-    pushEcommerce(
-      'purchase_7',
-      {
-        actionField: {
-          id: id,
-          revenue: order.revenue,
-          shipping: 0,
-          tax: 0,
-        },
-        products: [productPayload(order.qty)],
-      },
-      { event: 'purchase', payment_method: order.payment }
-    );
+    track('purchase', { id: id, order: order });
     reachGoal('purchase', { order_id: id, revenue: order.revenue, payment_method: order.payment });
 
+    const done = Object.assign({ id: id }, order);
+    localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(done));
     writeCart({ qty: 0 });
     localStorage.removeItem(ORDER_KEY);
-    renderDone(id);
+
+    const thanksUrl = 'purchase.html?order=' + encodeURIComponent(id) + '&sum=' + order.revenue;
+    if (CASE.redirectAfterPurchase) {
+      // Сразу уводим на «Спасибо» — без ожидания тегов
+      location.replace(thanksUrl);
+      return;
+    }
+    history.replaceState(null, '', thanksUrl);
+    renderDone(done);
+    track('thankyou', { id: id, order: done });
   });
 }
 
-function renderDone(id) {
+function renderDone(o) {
   root.innerHTML =
-    '<div class="card done">' +
+    '<div class="card done" id="thank-you" data-order-id="' + esc(o.id) + '" data-order-revenue="' + o.revenue + '">' +
       '<div class="done__icon">✓</div>' +
       '<h1>Заказ оформлен</h1>' +
-      '<p class="muted">Номер заказа <b style="color:var(--text)">' + esc(id) + '</b><br>' +
-      'Сумма ' + money(order.revenue) + ' · оплата: ' + esc(order.paymentLabel) + '</p>' +
-      '<p class="muted small">Событие <code>purchase</code> уже в dataLayer — открой панель снизу, чтобы посмотреть payload.</p>' +
+      '<p class="muted">Номер заказа <b style="color:var(--text)" class="order-id">' + esc(o.id) + '</b><br>' +
+      'Сумма <span class="order-sum">' + money(o.revenue) + '</span> · оплата: ' + esc(o.paymentLabel) + '</p>' +
+      '<p class="muted small">Открой панель dataLayer снизу, чтобы посмотреть, что улетело.</p>' +
       '<a class="btn btn--primary" href="index.html" style="margin-top:10px">Купить ещё раз</a>' +
     '</div>';
-  showToast('Спасибо! Заказ ' + id + ' оформлен');
 }
 
 function esc(s) {
