@@ -757,4 +757,286 @@ const CASES = [
     ],
     redirectAfterPurchase: true,
   },
+  /* ------------------------------------------------------------------ 21 */
+  {
+    id: 21,
+    chip: 'Блендер',
+    level: 'Средний',
+    events: 'cart_view (просмотр корзины)',
+    gtm: 'Да',
+    solution: [
+      'Что не так: при открытии корзины <code>cart_view</code> всегда уходит с <code>products: []</code> и <code>revenue: 0</code> — компонент корзины пушит событие до того, как подгрузил своё содержимое. При этом актуальное состояние корзины сайт отдельно пушит в событии <code>cart_state</code> (на загрузке страницы и после каждого изменения): <code>cart_state.items</code> (<code>sku</code>, <code>name</code>, <code>price</code>, <code>qty</code>) и <code>cart_state.total</code>.',
+      'Как чинить в GTM: на <code>cart_view</code> не брать товары из самого пуша. Переменная уровня данных <code>cart_state</code> (версия 2 — GTM хранит последнее значение в модели) → Custom JS переменная, которая собирает <code>products</code>: <code>sku→id</code>, <code>name</code>, <code>price</code>, <code>qty→quantity</code>; <code>revenue = cart_state.total</code>.',
+    ],
+    product: {
+      id: 'BL-PRO-1200',
+      name: 'Стационарный блендер Blendo Pro 1200',
+      price: 8990,
+      brand: 'Blendo',
+      category: 'Бытовая техника/Кухня/Блендеры',
+      variant: 'Чёрный',
+    },
+    story: [
+      'Жалоба клиента: «Хотим ретаргетинг на тех, кто открыл корзину и не купил, — с товарами из корзины. Аудитория собирается, но товаров в ней нет, а стоимость корзин везде ноль».',
+      'Что известно: событие просмотра корзины приходит, и именно в тот момент, когда пользователь открывает корзину. Корзину на сайте делал отдельный фронтенд-компонент, который загружает содержимое асинхронно.',
+      'Подсказка: добавь товар, открой корзину и посмотри на все пуши, а не только на cart_view.',
+      'Задача: в GTM отправлять просмотр корзины с правильными товарами и суммой.',
+    ],
+    init: function () {
+      function state() {
+        const c = readCart();
+        return {
+          event: 'cart_state',
+          cart_state: {
+            items: c.qty ? [{ sku: PRODUCT.id, name: PRODUCT.name, price: PRODUCT.price, qty: c.qty }] : [],
+            total: cartTotal(c),
+          },
+        };
+      }
+      document.addEventListener('DOMContentLoaded', function () { pushDL(state()); });
+      CASE._cartState = state;
+    },
+    track: {
+      add: function (ctx, std) { return [std(ctx), CASE._cartState()]; },
+      remove: function (ctx, std) { return [std(ctx), CASE._cartState()]; },
+      cart: function (ctx, std) {
+        const p = std(ctx);
+        p.ecommerce.cart.products = [];
+        p.ecommerce.cart.actionField.revenue = 0;
+        return p;
+      },
+    },
+  },
+
+  /* ------------------------------------------------------------------ 22 */
+  {
+    id: 22,
+    chip: 'Электросамокат',
+    level: 'Лёгкий',
+    events: 'Шаги чекаута',
+    gtm: 'Да',
+    solution: [
+      'Что не так: у всех шагов чекаута в <code>actionField.step</code> захардкожена единица — и у начала оформления, и у выбора оплаты, и у отправки данных, и у страницы подтверждения. Воронка по шагам схлопывается в один шаг, поэтому «100% на первом и пусто дальше».',
+      'Как чинить в GTM: номер шага брать не из пуша, а из <code>event</code> через Lookup Table: <code>checkout_step_1→1</code>, <code>add_payment_info→2</code>, <code>checkout_step_3→3</code>, <code>checkout_step_4_confirm→4</code>, и подставлять в <code>actionField.step</code> (для GA4 — отправлять соответствующие события <code>begin_checkout</code> / <code>add_payment_info</code> и т.д.).',
+    ],
+    product: {
+      id: 'SC-VOLT-X8',
+      name: 'Электросамокат Voltride X8',
+      price: 42990,
+      brand: 'Voltride',
+      category: 'Транспорт/Электросамокаты',
+      variant: '10 Ач',
+    },
+    story: [
+      'Жалоба клиента: «Хотим найти шаг оформления, на котором теряем людей. Но в отчёте по шагам чекаута все 100% на шаге 1, а шагов 2, 3 и 4 будто нет вообще. При этом заказы идут».',
+      'Что известно: на каждом шаге оформления пуш с checkout отправляется, event-ы у шагов разные.',
+      'Подсказка: пройди всё оформление и сравни actionField во всех checkout-пушах.',
+      'Задача: в GTM восстановить правильную нумерацию шагов.',
+    ],
+    track: {
+      checkout: function (ctx, std) { const p = std(ctx); p.ecommerce.checkout.actionField.step = 1; return p; },
+      confirm: function (ctx, std) { const p = std(ctx); p.ecommerce.checkout.actionField.step = 1; return p; },
+    },
+  },
+
+  /* ------------------------------------------------------------------ 23 */
+  {
+    id: 23,
+    chip: 'Гантели',
+    level: 'Средний',
+    events: 'Начало оформления (checkout шаг 1)',
+    gtm: 'Да',
+    solution: [
+      'Что не так: при каждой ошибке валидации форма оформления перерисовывается, и компонент чекаута заново отправляет <code>checkout_step_1</code> (начало оформления) — рядом с <code>checkout_form_error</code>. Пользователь, трижды ошибившийся в телефоне, даёт 4 «начала оформления».',
+      'Как чинить в GTM: отправлять начало оформления один раз на страницу/корзину. Варианты: в теге «Параметры активации тега → Один раз на страницу»; или блокирующий триггер на <code>checkout_step_1</code>, если на странице уже был <code>checkout_form_error</code>; или флаг в JS-переменной/cookie «начало оформления уже отправлено».',
+    ],
+    product: {
+      id: 'DB-ADJ-24',
+      name: 'Регулируемые гантели FlexLift 2×24 кг',
+      price: 19990,
+      brand: 'FlexLift',
+      category: 'Спорт/Силовые тренировки/Гантели',
+      variant: 'Пара',
+    },
+    story: [
+      'Жалоба клиента: «Начал оформления в аналитике больше, чем добавлений в корзину. Конверсия из начала оформления в покупку проседает, хотя никто ничего не менял — кроме того, что добавили строгую проверку телефона».',
+      'Что известно: на странице оформления сайт отправляет checkout шаг 1 при загрузке. Форма при ошибке перерисовывается целиком.',
+      'Подсказка: на оформлении нажми «Далее» с пустой формой 2–3 раза.',
+      'Задача: в GTM сделать так, чтобы начало оформления считалось один раз.',
+    ],
+    track: {
+      form_error: function (ctx, std) {
+        return [STD.checkout({ step: 1, qty: ctx.qty, revenue: ctx.revenue }), std(ctx)];
+      },
+    },
+  },
+
+  /* ------------------------------------------------------------------ 24 */
+  {
+    id: 24,
+    chip: 'Микроволновка',
+    level: 'Средний',
+    events: 'Выбор оплаты, purchase',
+    gtm: 'Да',
+    solution: [
+      'Что не так: способ оплаты в чекауте передаётся внутренним кодом платёжной системы — <code>PM_01</code> / <code>PM_02</code> — и в <code>actionField.option</code>, и в <code>payment_method</code>. А в <code>purchase</code> способа оплаты нет вообще.',
+      'Как чинить в GTM: Lookup Table <code>PM_01→Наличные</code>, <code>PM_02→Кредитная карта</code> (по коду из <code>payment_method</code> или <code>ecommerce.checkout.actionField.option</code>). Для покупки способ оплаты берётся из модели dataLayer: на странице оплаты перед <code>purchase</code> уже был пуш <code>checkout_step_4_confirm</code> с тем же кодом — переменная уровня данных <code>payment_method</code> его помнит.',
+    ],
+    product: {
+      id: 'MW-GRILL-25',
+      name: 'Микроволновая печь Wavecook 25 л с грилем',
+      price: 11490,
+      brand: 'Wavecook',
+      category: 'Бытовая техника/Кухня/Микроволновые печи',
+      variant: 'Нержавеющая сталь',
+    },
+    story: [
+      'Жалоба клиента: «Маркетинг хочет отчёт: какой способ оплаты выбирают и какой лучше доходит до покупки. В аналитике вместо способов оплаты какие-то PM_01 и PM_02, а у покупок способ оплаты пустой».',
+      'Что известно: на сайте два способа — наличные и карта. Платёжный модуль подключён от внешнего провайдера.',
+      'Задача: в GTM передавать понятное название способа оплаты и на шагах чекаута, и в покупке.',
+    ],
+    track: (function () {
+      const CODE = { cash: 'PM_01', card: 'PM_02' };
+      function coded(p) {
+        if (p.payment_method) p.payment_method = CODE[p.payment_method] || p.payment_method;
+        const af = p.ecommerce && p.ecommerce.checkout && p.ecommerce.checkout.actionField;
+        if (af && af.option) af.option = p.payment_method;
+        return p;
+      }
+      return {
+        checkout: function (ctx, std) { return coded(std(ctx)); },
+        confirm: function (ctx, std) { return coded(std(ctx)); },
+        purchase: function (ctx, std) { const p = std(ctx); delete p.payment_method; return p; },
+      };
+    })(),
+  },
+
+  /* ------------------------------------------------------------------ 25 */
+  {
+    id: 25,
+    chip: 'Подушка',
+    level: 'Средний',
+    events: 'purchase',
+    gtm: 'Да',
+    solution: [
+      'Что не так: в <code>purchase.products</code> каждая строка заказа продублирована — два одинаковых объекта с одинаковыми <code>id</code>, <code>price</code> и <code>quantity</code> (баг цикла по корзине). Метрика суммирует строки: количество и товарная выручка удваиваются. <code>actionField.revenue</code> при этом правильный — поэтому сумма товаров ≠ revenue.',
+      'Как чинить в GTM: Custom JS переменная, которая удаляет полностью одинаковые строки (сравнение по <code>id + variant + price + quantity</code>), а затем проверка: <code>Σ price × quantity</code> должна совпасть с <code>actionField.revenue</code>.',
+    ],
+    product: {
+      id: 'PL-MEMO-60',
+      name: 'Анатомическая подушка Memosleep 60×40',
+      price: 2990,
+      brand: 'Memosleep',
+      category: 'Дом/Спальня/Подушки',
+      variant: 'Высота 12 см',
+    },
+    story: [
+      'Жалоба клиента: «В отчёте по товарам продано в два раза больше штук, чем отгружено со склада. Выручка по заказам сходится с CRM, а выручка по товарам — в два раза больше».',
+      'Что известно: проблема только в покупках; в корзине количество правильное.',
+      'Задача: в GTM передавать в покупке каждый товар один раз.',
+    ],
+    track: {
+      purchase: function (ctx, std) {
+        const p = std(ctx);
+        const prods = p.ecommerce.purchase.products;
+        p.ecommerce.purchase.products = prods.concat(_clone(prods));
+        return p;
+      },
+    },
+  },
+
+  /* ------------------------------------------------------------------ 26 */
+  {
+    id: 26,
+    chip: 'Фен',
+    level: 'Средний',
+    events: 'purchase',
+    gtm: 'Да',
+    solution: [
+      'Что не так: в <code>actionField.id</code> уходит буквальная строка <code>{{order_id}}</code> — шаблонизатор не подставил значение. У всех покупок один и тот же номер заказа, и системы, которые дедуплицируют покупки по номеру, склеивают их в одну. Настоящий номер есть на странице подтверждения: <code>#order-number[data-order-id]</code>.',
+      'Как чинить в GTM: переменная «Элемент DOM» по селектору <code>#order-number</code>, атрибут <code>data-order-id</code>; подставлять её в <code>actionField.id</code>, если в пуше значение содержит <code>{{</code> (или всегда).',
+    ],
+    product: {
+      id: 'HD-ION-2200',
+      name: 'Фен Airstyle Ion 2200 Вт',
+      price: 5790,
+      brand: 'Airstyle',
+      category: 'Красота/Техника для волос/Фены',
+      variant: 'Розовое золото',
+    },
+    story: [
+      'Жалоба клиента: «За неделю 140 заказов в CRM, а в аналитике покупок — одна-две. Причём выручка у этой одной покупки равна сумме самого первого заказа».',
+      'Что известно: пуш purchase отправляется при каждом заказе, товары и сумма в нём правильные. Сайт рендерится серверным шаблонизатором, после последнего релиза поменяли шаблон страницы оплаты.',
+      'Задача: в GTM передавать в покупке настоящий номер заказа.',
+    ],
+    track: {
+      purchase: function (ctx, std) { const p = std(ctx); p.ecommerce.purchase.actionField.id = '{{order_id}}'; return p; },
+    },
+  },
+
+  /* ------------------------------------------------------------------ 27 */
+  {
+    id: 27,
+    chip: 'Дрель',
+    level: 'Сложный',
+    events: 'purchase',
+    gtm: 'Да',
+    solution: [
+      'Что не так: в <code>purchase</code> есть только <code>actionField</code> (номер и сумма), а <code>products</code> нет — разработчик решил, что «товары уже были переданы в чекауте». Метрика читает каждый пуш отдельно, поэтому покупка приходит без товаров.',
+      'Как чинить в GTM: GTM рекурсивно сливает пуши в модель данных, а на странице оплаты прямо перед покупкой был пуш <code>checkout_step_4_confirm</code> с полным списком товаров. Переменная уровня данных (версия 2) <code>ecommerce.checkout.products</code> на событии <code>purchase</code> вернёт эти товары — собрать из неё <code>purchase.products</code> и отдать Метрике/тегам. (Обратная сторона того же механизма — «залипшие» данные, поэтому в GA4-разметке перед каждым ecommerce-пушем делают <code>ecommerce: null</code>.)',
+    ],
+    product: {
+      id: 'DR-BRUSH-18',
+      name: 'Аккумуляторная дрель-шуруповёрт Torq 18V Brushless',
+      price: 13490,
+      brand: 'Torq',
+      category: 'Инструменты/Электроинструмент/Дрели-шуруповёрты',
+      variant: '2 АКБ 4 Ач',
+    },
+    story: [
+      'Жалоба клиента: «Покупки и выручка в Метрике есть, а отчёт по товарам в покупках пустой — непонятно, что продаём. Оптимизация по товарам в рекламе не работает».',
+      'Что известно: на шагах оформления товары передаются, в покупке — нет. Разработчики говорят, что это не нужно: «товары уже были в чекауте, аналитика их и так знает».',
+      'Задача: в GTM передать в покупке товары, не трогая код сайта.',
+    ],
+    track: {
+      purchase: function (ctx, std) { const p = std(ctx); delete p.ecommerce.purchase.products; return p; },
+    },
+  },
+
+  /* ------------------------------------------------------------------ 28 */
+  {
+    id: 28,
+    chip: 'Игрушка',
+    level: 'Средний',
+    events: 'cart_view (просмотр корзины)',
+    gtm: 'Да',
+    solution: [
+      'Что не так: мини-корзина в шапке сайта при каждой загрузке любой страницы отправляет <code>cart_view</code> с <code>cart_source: \'mini_cart_autoload\'</code> — даже если корзина пуста и её никто не открывал. Настоящее открытие корзины приходит с <code>cart_source: \'cart_click\'</code>. Просмотров корзины столько же, сколько просмотров страниц.',
+      'Как чинить в GTM: переменная уровня данных <code>cart_source</code>; триггер для тегов просмотра корзины — <code>event = cart_view</code> И <code>cart_source = cart_click</code> (или блокирующий триггер на <code>mini_cart_autoload</code>). Дополнительно можно не отправлять просмотр пустой корзины.',
+    ],
+    product: {
+      id: 'TY-ROBO-7',
+      name: 'Конструктор-робот Buildbot 7-в-1',
+      price: 4490,
+      brand: 'Buildbot',
+      category: 'Детские товары/Конструкторы',
+      variant: '412 деталей',
+    },
+    story: [
+      'Жалоба клиента: «Просмотров корзины в аналитике почти столько же, сколько просмотров страниц. Аудитория „смотрел корзину, не купил“ раздулась до всех посетителей, ретаргетинг льёт бюджет на всех подряд».',
+      'Что известно: в шапке сайта есть виджет мини-корзины со счётчиком товаров. Настоящая корзина открывается по клику на кнопку «Корзина».',
+      'Подсказка: просто походи по страницам, ничего не нажимая, и посмотри панель dataLayer.',
+      'Задача: в GTM считать только настоящие открытия корзины.',
+    ],
+    init: function () {
+      document.addEventListener('DOMContentLoaded', function () {
+        const p = STD.cart({ cart: readCart() });
+        p.cart_source = 'mini_cart_autoload';
+        pushDL(p);
+      });
+    },
+    track: {
+      cart: function (ctx, std) { const p = std(ctx); p.cart_source = 'cart_click'; return p; },
+    },
+  },
 ];

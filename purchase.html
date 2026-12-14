@@ -83,6 +83,7 @@ function renderConfirm() {
             '<div class="muted small">' + money(PRODUCT.price) + ' × ' + order.qty + '</div>' +
           '</div>' +
         '</div>' +
+        '<div class="sum-row"><span class="muted">Номер заказа</span><span id="order-number" data-order-id="' + esc(id) + '">' + esc(id) + '</span></div>' +
         '<div class="sum-row"><span class="muted">Получатель</span><span>' + esc(order.fio) + '</span></div>' +
         '<div class="sum-row"><span class="muted">Телефон</span><span>' + esc(order.phone) + '</span></div>' +
         '<div class="sum-row"><span class="muted">Оплата</span><span>' + esc(order.paymentLabel) + '</span></div>' +

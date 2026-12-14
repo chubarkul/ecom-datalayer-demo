@@ -172,7 +172,7 @@ function initCheckout() {
     const errors = validate();
 
     if (errors.length) {
-      pushDL({ event: 'checkout_form_error', form_errors: errors.join(',') });
+      track('form_error', { errors: errors, qty: cart.qty, revenue: cartTotal(cart) });
       showToast('Заполните обязательные поля');
       return;
     }

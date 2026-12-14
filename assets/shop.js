@@ -106,6 +106,9 @@ const STD = {
     }, { event: 'purchase', payment_method: ctx.order.payment });
   },
   thankyou: function () { return null; },
+  form_error: function (ctx) {
+    return { event: 'checkout_form_error', form_errors: ctx.errors.join(',') };
+  },
 };
 
 // Шаг воронки → пуши текущего кейса
