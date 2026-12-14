@@ -57,6 +57,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: имена ecommerce-действий не по спецификации — <code>detail_2</code>, <code>add_12</code>, <code>remove_3</code>, <code>cart_4</code>, <code>checkout_5</code>, <code>purchase_7</code>. Метрика читает только ключи <code>detail</code> / <code>add</code> / <code>remove</code> / <code>purchase</code>, всё остальное молча игнорирует. <code>event</code> при этом верные, поэтому GTM-триггеры срабатывают и проблема незаметна.',
+      "Как чинить в GTM: тег Custom HTML на триггере Initialization — All Pages, который перехватывает <code>dataLayer.push</code>, переименовывает действие по карте (<code>detail_2→detail</code>, <code>add_12→add</code>, <code>remove_3→remove</code>, <code>purchase_7→purchase</code>) и кладёт копию в отдельный массив <code>dataLayerYM</code>; счётчик инициализировать с <code>ecommerce: 'dataLayerYM'</code>.",
+    ],
     product: {
       id: 'SKU-1042',
       name: 'Беспроводные наушники Aurora One',
@@ -88,6 +92,11 @@ const CASES = [
     level: 'Средний',
     events: 'Всё после просмотра товара',
     gtm: 'Частично — сначала диагностика',
+    solution: [
+      'Что не так: через ~1,5 с после загрузки сайт выполняет <code>window.dataLayer = []</code> — создаёт новый массив. GTM и Метрика подписаны на старый (у них перехвачен его <code>push</code>), новый никто не слушает. Поэтому доходит только <code>product_detail</code>, отправленный до пересоздания.',
+      'Как проверить: в консоли <code>dataLayer</code> — в нём нет <code>gtm.js</code> / <code>gtm.dom</code> / <code>gtm.load</code> и нет <code>gtm.uniqueEventId</code> у пушей.',
+      'Как чинить: это баг сайта, его чинят разработчики — объявлять <code>window.dataLayer = window.dataLayer || []</code> и никогда не присваивать заново. Надёжного решения на стороне GTM нет; правильный ответ кейса — диагностика и грамотное ТЗ разработчику.',
+    ],
     product: {
       id: 'BR-5510',
       name: 'Кофемашина Brewline 5510 с капучинатором',
@@ -116,6 +125,10 @@ const CASES = [
     level: 'Средний',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: у ecommerce-пушей нет ключа <code>event</code>. Метрика сам объект <code>ecommerce</code> прочитает, но GTM без <code>event</code> не генерирует событие — в Preview пуш виден как «Message», и триггеры «Пользовательское событие» не срабатывают.',
+      'Как чинить в GTM: Custom HTML на Initialization — All Pages, перехватывающий <code>dataLayer.push</code>: если в пуше есть <code>ecommerce</code> и нет <code>event</code> — отдельным пушем отправить <code>event</code> по имени действия (<code>detail→product_detail</code>, <code>add→add_to_cart</code>, <code>remove→remove_from_cart</code>, <code>purchase→purchase</code>). Не забыть досканировать уже накопленные пуши — gtm.js грузится асинхронно.',
+    ],
     product: {
       id: 'VX-900',
       name: 'Робот-пылесос Vortex X900 с влажной уборкой',
@@ -144,6 +157,10 @@ const CASES = [
     level: 'Средний',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: смешаны два формата. Ключи действий — как у Метрики (<code>detail</code>, <code>add</code>, <code>purchase</code>), а внутри вместо <code>products</code> лежит GA4-шный массив <code>items</code> с полями <code>item_id</code>, <code>item_name</code>, <code>item_brand</code>, <code>item_category</code>, <code>item_variant</code>. Метрика в формате с <code>products</code> такие поля не понимает — товары теряются.',
+      'Как чинить в GTM: Custom JavaScript переменная, которая берёт <code>ecommerce.&lt;действие&gt;.items</code> и собирает <code>products</code>: <code>item_id→id</code>, <code>item_name→name</code>, <code>item_brand→brand</code>, <code>item_category→category</code>, <code>item_variant→variant</code>, <code>price</code> и <code>quantity</code> как есть; дальше отдать исправленный объект в <code>dataLayerYM</code>.',
+    ],
     product: {
       id: 'RN-2231-42',
       name: 'Беговые кроссовки Stride Pace 3',
@@ -188,6 +205,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: <code>price</code> и <code>revenue</code> передаются строкой с пробелами и знаком валюты — <code>"74 990 ₽"</code>. Метрика ждёт число; такую строку не распознаёт, и денежные поля обнуляются.',
+      "Как чинить в GTM: Custom JS переменная — убрать всё, кроме цифр и десятичного разделителя (<code>String(v).replace(/[^\\d.,]/g,'').replace(',','.')</code>), привести к <code>Number</code>, подставить в <code>price</code> у каждого товара и в <code>actionField.revenue</code>.",
+    ],
     product: {
       id: 'NX-12P-256',
       name: 'Смартфон Nexo 12 Pro 256 ГБ',
@@ -223,6 +244,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: все цены и <code>revenue</code> умножены на 100 — бэкенд хранит суммы в копейках и отдаёт их как есть: 3 990 ₽ уходит как <code>399000</code>. Сломано одинаково во всех событиях.',
+      'Как чинить в GTM: Custom JS переменная — делить <code>price</code> каждого товара и <code>actionField.revenue</code> на 100. Как найти коэффициент: сравнить цену на витрине с ценой в пуше.',
+    ],
     product: {
       id: 'KT-17G',
       name: 'Стеклянный чайник Kettlo G17 с подсветкой',
@@ -255,6 +280,10 @@ const CASES = [
     level: 'Средний',
     events: 'add, remove, purchase',
     gtm: 'Да',
+    solution: [
+      'Что не так: в <code>add</code>, <code>remove</code> и <code>purchase</code> поле <code>price</code> — это сумма строки (цена × количество), а не цена за штуку. Метрика сама умножает <code>price</code> на <code>quantity</code>, поэтому при количестве N товарная выручка завышена в N раз. При <code>quantity: 1</code> ошибку не видно. <code>actionField.revenue</code> правильный.',
+      'Как чинить в GTM: <code>price = price / quantity</code> для товаров с <code>quantity</code> (в <code>detail</code> и так цена за штуку).',
+    ],
     product: {
       id: 'TR-2055516',
       name: 'Зимняя шина Polar Grip 205/55 R16',
@@ -288,6 +317,10 @@ const CASES = [
     gtm: 'Да',
     currency: 'KZT',
     symbol: '₸',
+    solution: [
+      "Что не так: магазин в тенге, суммы в пушах в тенге, но <code>currencyCode</code> захардкожен как <code>'RUB'</code> (остался от российского шаблона). Метрика считает 389 990 рублями и пересчитывает в валюту счётчика по курсу рубля — выручка завышается примерно в 5 раз, ROAS в рекламе врёт.",
+      "Как чинить в GTM: подменить <code>ecommerce.currencyCode</code> на <code>'KZT'</code> (константа или lookup по домену/языку сайта). Суммы не трогать.",
+    ],
     product: {
       id: 'LB-14A',
       name: 'Ноутбук Lumibook Air 14',
@@ -322,6 +355,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: поля товара названы не по спецификации — <code>sku</code>, <code>title</code>, <code>cost</code>, <code>qty</code> вместо <code>id</code>, <code>name</code>, <code>price</code>, <code>quantity</code>. У товара Метрике обязательно нужен <code>id</code> или <code>name</code>; без них товар отбрасывается, отчёт «Товары» пустой, сопоставления с фидом нет.',
+      'Как чинить в GTM: Custom JS переменная — переименовать ключи: <code>sku→id</code>, <code>title→name</code>, <code>cost→price</code>, <code>qty→quantity</code>; <code>brand</code>, <code>category</code>, <code>variant</code> оставить.',
+    ],
     product: {
       id: 'DM-160-200',
       name: 'Ортопедический матрас DreamFlex 160×200',
@@ -359,6 +396,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'purchase',
     gtm: 'Да',
+    solution: [
+      'Что не так: в <code>purchase.actionField</code> нет <code>id</code> — номера заказа. Без него Метрика покупку не засчитывает. Сам номер на месте, но в корне пуша: <code>transaction_id</code>.',
+      'Как чинить в GTM: переменная уровня данных <code>transaction_id</code> → записать в <code>ecommerce.purchase.actionField.id</code> при сборке объекта для Метрики.',
+    ],
     product: {
       id: 'BK-TRAIL-29',
       name: 'Горный велосипед Ridgeback Trail 29',
@@ -389,6 +430,10 @@ const CASES = [
     level: 'Средний',
     events: 'purchase',
     gtm: 'Да',
+    solution: [
+      'Что не так: в <code>actionField.revenue</code> подставлен номер заказа (длинное число вида 7012345678) вместо суммы — переменную перепутали. Отсюда «миллиарды» выручки и разные значения на каждом заказе. Настоящая сумма заказа лежит в корне пуша в <code>order_total</code>, товары и цены верные.',
+      'Как чинить в GTM: <code>actionField.revenue = order_total</code> (или сумма <code>price × quantity</code> по товарам). Проверка: revenue должен совпадать с суммой на странице заказа.',
+    ],
     product: {
       id: 'PF-NOIR-50',
       name: 'Парфюмерная вода Maison Noir 50 мл',
@@ -421,6 +466,10 @@ const CASES = [
     level: 'Средний',
     events: 'purchase',
     gtm: 'Да',
+    solution: [
+      'Что не так: <code>purchase</code> уходит дважды при оформлении (на клике «Купить» и при показе страницы «Спасибо») и потом снова при каждом обновлении страницы «Спасибо», возврате на неё из истории или открытии из письма — всегда с тем же номером заказа.',
+      'Как чинить в GTM: дедупликация по номеру заказа. Custom JS переменная проверяет, отправляли ли уже этот <code>actionField.id</code> (cookie / localStorage), — и блокирующий триггер, если да; после отправки — записать id. В итоге одна покупка = одно событие.',
+    ],
     product: {
       id: 'JK-ARC-M',
       name: 'Пуховик Arctica Urban с капюшоном',
@@ -447,6 +496,10 @@ const CASES = [
     level: 'Средний',
     events: 'remove',
     gtm: 'Да',
+    solution: [
+      'Что не так: удаление из корзины отправляется как действие <code>add</code> с отрицательным <code>quantity</code> (например, <code>-1</code>), хотя <code>event</code> — <code>remove_from_cart</code>. Метрика не знает отрицательных добавлений: удалений ноль, добавлений больше, чем кликов.',
+      'Как чинить в GTM: если в <code>add</code> <code>quantity &lt; 0</code> — пересобрать как <code>remove</code> с <code>quantity = Math.abs(quantity)</code>.',
+    ],
     product: {
       id: 'MG-TH-450',
       name: 'Термокружка Thermo Go 450 мл',
@@ -477,6 +530,10 @@ const CASES = [
     level: 'Средний',
     events: 'event-имена для GTM',
     gtm: 'Да',
+    solution: [
+      "Что не так: <code>event</code>-ы не совпадают с ТЗ и между собой: просмотр — <code>productDetail</code>; добавление с карточки — <code>AddToCart</code>, из корзины — <code>add-to-cart</code>; удаление шлёт <code>add_to_cart</code> (копипаста — поэтому корзин «больше, чем надо»); покупка — <code>'purchase '</code> с пробелом на конце. Сами объекты <code>ecommerce</code> правильные, поэтому Метрика в порядке, а теги в GTM — нет.",
+      'Как чинить в GTM: не полагаться на <code>event</code>. Триггер «Пользовательское событие» с regex <code>.*</code> + условие на наличие нужного ключа: переменная DL <code>ecommerce.add</code> / <code>ecommerce.remove</code> / <code>ecommerce.purchase</code> не undefined. Либо regex по именам без учёта регистра с <code>\\s*$</code>.',
+    ],
     product: {
       id: 'SP-BOOM-2',
       name: 'Портативная колонка Boomcube 2',
@@ -506,6 +563,10 @@ const CASES = [
     level: 'Средний',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      "Что не так: у одного товара разные ID на разных шагах: просмотр — <code>LM-ARC-2207</code> (как в фиде), добавление — строка <code>'2207'</code>, удаление — число <code>2207</code>, покупка — <code>'lm-arc-2207 '</code> (нижний регистр и пробел). Отчёт разваливает товар на несколько строк, рекламная система не сопоставляет события с фидом.",
+      'Как чинить в GTM: нормализация ID — Custom JS / Lookup Table: обрезать пробелы, привести к верхнему регистру, числовой <code>2207</code> → <code>LM-ARC-2207</code>. Эталон — ID из фида.',
+    ],
     product: {
       id: 'LM-ARC-2207',
       name: 'Настольная лампа Arcline 2207',
@@ -533,6 +594,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      'Что не так: <code>products</code> передаётся объектом <code>{...}</code>, а не массивом <code>[{...}]</code>. По спецификации это всегда массив, даже если товар один; объект Метрика не разбирает — события без товаров.',
+      'Как чинить в GTM: если <code>products</code> не массив — обернуть: <code>Array.isArray(p) ? p : [p]</code>.',
+    ],
     product: {
       id: 'BP-URB-24',
       name: 'Городской рюкзак Urbanpack 24 л',
@@ -569,6 +634,10 @@ const CASES = [
     level: 'Сложный',
     events: 'purchase',
     gtm: 'Да',
+    solution: [
+      "Что не так: <code>purchase</code> отправляется при загрузке страницы подтверждения (шаг 3), а не при оплате. Каждый, кто открыл последний шаг, — уже «покупатель», даже если ушёл; на каждый заход — новый номер заказа. Кнопка «Купить» шлёт только <code>{event:'buy_click', order_id}</code> без ecommerce.",
+      'Как чинить в GTM: игнорировать <code>purchase</code> со страницы подтверждения (блокирующий триггер), а настоящую покупку собирать на <code>buy_click</code>: товары и сумму взять из последнего пуша purchase (модель dataLayer хранит его), <code>id</code> — из <code>order_id</code> клика.',
+    ],
     product: {
       id: 'WT-ORB-S2',
       name: 'Смарт-часы Orbit S2',
@@ -596,6 +665,10 @@ const CASES = [
     level: 'Лёгкий',
     events: 'Все ecommerce-события',
     gtm: 'Да',
+    solution: [
+      "Что не так: <code>category</code> передан массивом <code>['Дом','Кухня','Посуда','Сковороды']</code> — Метрика ждёт строку с иерархией через <code>/</code> (до 5 уровней), массив превращается в «Дом,Кухня,…» одной строкой. Бренд лежит в <code>manufacturer</code>, а Метрика знает только <code>brand</code>.",
+      "Как чинить в GTM: <code>category = category.join('/')</code>, <code>brand = manufacturer</code>.",
+    ],
     product: {
       id: 'PN-CHEF-28',
       name: 'Сковорода ChefLine Pro 28 см',
@@ -634,6 +707,10 @@ const CASES = [
     level: 'Сложный',
     events: 'Все ecommerce-события',
     gtm: 'Да (Custom HTML)',
+    solution: [
+      'Что не так: сайт пушит всё в <code>window.shopLayer</code>, а не в <code>window.dataLayer</code>. Формат правильный, но GTM слушает только <code>dataLayer</code>, Метрика — тоже (или тот массив, что указан в настройке <code>ecommerce</code>). Панель внизу честно показывает <code>shopLayer.push</code>.',
+      "Как чинить в GTM: Custom HTML на Initialization — All Pages: перехватить <code>shopLayer.push</code> (и досканировать уже накопленные элементы) и копировать каждый пуш в <code>dataLayer</code>. Вариант для Метрики без GTM — указать в счётчике <code>ecommerce: 'shopLayer'</code>.",
+    ],
     product: {
       id: 'PB-VOLT-20',
       name: 'Внешний аккумулятор Volt 20 000 мА·ч',
@@ -661,6 +738,10 @@ const CASES = [
     level: 'Сложный',
     events: 'purchase',
     gtm: 'Да',
+    solution: [
+      'Что не так: после клика «Купить» сайт пушит <code>purchase</code> и сразу делает <code>location.replace</code> на «Спасибо». Страница выгружается раньше, чем теги успевают сработать и отправить запросы, — доходит только часть покупок (на медленном интернете страница уходит позже, поэтому там «лучше»).',
+      'Как чинить в GTM: отправлять покупку на странице «Спасибо»: триггер Page View по URL <code>purchase.html?order=</code>, номер заказа из URL-параметра <code>order</code> (или DOM <code>#thank-you[data-order-id]</code>), сумма — <code>sum</code> / <code>data-order-revenue</code>, товары — из сохранённых данных. Плюс дедуп по номеру заказа, как в кейсе 12.',
+    ],
     product: {
       id: 'CH-ERGO-7',
       name: 'Эргономичное кресло ErgoSeat 7',

@@ -89,7 +89,10 @@ document.getElementById('p-meta').textContent = PRODUCT.brand + ' · ' + PRODUCT
 document.getElementById('p-price').textContent = money(PRODUCT.price);
 document.getElementById('p-description').innerHTML =
   '<div class="case-story__tag">Кейс ' + pad2(CASE.id) + ' · ' + CASE.level + '</div>' +
-  CASE.story.map(function (t) { return '<p>' + t + '</p>'; }).join('');
+  CASE.story.map(function (t) { return '<p>' + t + '</p>'; }).join('') +
+  '<details class="case-solution"><summary>Показать решение — что именно не так</summary>' +
+    CASE.solution.map(function (t) { return '<p>' + t + '</p>'; }).join('') +
+  '</details>';
 document.getElementById('p-specs').innerHTML = [
   ['Затронутые события', CASE.events],
   ['Чинится в GTM', CASE.gtm],
